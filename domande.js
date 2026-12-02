@@ -14,9 +14,11 @@ window.MF_DOMANDE = {
   'stipendio1': [{ id: 'stipendio', descrizione: 'Stipendio', domanda: 'Quanto ti arriverà di stipendio questo mese?' }],
   'stipendio2': [{ id: 'stipendio', descrizione: 'Secondo stipendio', domanda: 'E il secondo stipendio (il tuo o quello del partner)?' }],
   'entrate-piva': [{ id: 'incassi', descrizione: 'Incassi P.IVA', domanda: 'Quanto pensi di incassare con la partita IVA?', aiuto: 'Meglio essere prudenti: metti solo quello che sei sicuro di incassare.' }],
+  'buoni-pasto': [{ id: 'buoni', descrizione: 'Buoni pasto', domanda: 'Quanto riceverai di buoni pasto questo mese?' }],
   'regali-famiglia': [{ id: 'regali', descrizione: 'Regali dalla famiglia', domanda: 'Ti arriveranno soldi in regalo dalla famiglia?' }],
   'rimborsi': [{ id: 'rimborsi', descrizione: 'Rimborsi', domanda: 'Aspetti dei rimborsi? (730, assicurazioni, spese anticipate…)' }],
-  'altre-entrate': [{ id: 'altre', descrizione: 'Altre entrate', domanda: 'Altre entrate, come i buoni pasto?' }],
+  'fondo-accantonamenti': [{ id: 'fondo', descrizione: 'Dal fondo accantonamenti', domanda: 'Questo mese userai dei soldi messi da parte negli accantonamenti? (regali di Natale, tagliando dell\'auto…)', aiuto: 'Scrivi quanto prendi dal fondo. La spesa vera e propria la inserirai nella sua categoria (per esempio Regali o Trasporti).' }],
+  'altre-entrate': [{ id: 'altre', descrizione: 'Altre entrate', domanda: 'Hai altre entrate in arrivo?' }],
 
   // ---- SPESE DI SOPRAVVIVENZA ----
   'casa': [

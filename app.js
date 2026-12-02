@@ -157,8 +157,14 @@
     d.impostazioni = Object.assign(base.impostazioni, d.impostazioni || {});
     d.categorie = Array.isArray(d.categorie) ? d.categorie : [];
     d.movimenti = Array.isArray(d.movimenti) ? d.movimenti : [];
-    window.MF_CATEGORIE_BASE.forEach(c => {
-      if (!d.categorie.some(x => x.id === c.id)) d.categorie.push(Object.assign({}, c, { attiva: true, personalizzata: false }));
+    // Le categorie base mancanti (es. aggiunte in una versione nuova dell'app)
+    // vanno subito dopo quella che le precede nell'elenco base, non in fondo
+    window.MF_CATEGORIE_BASE.forEach((c, i) => {
+      if (d.categorie.some(x => x.id === c.id)) return;
+      const nuova = Object.assign({}, c, { attiva: true, personalizzata: false });
+      const prec = i > 0 ? d.categorie.findIndex(x => x.id === window.MF_CATEGORIE_BASE[i - 1].id) : -1;
+      if (prec >= 0) d.categorie.splice(prec + 1, 0, nuova);
+      else d.categorie.push(nuova);
     });
     d.categorie.forEach(c => { if (c.fissa) c.attiva = true; });
     d.stana = d.stana || null;      // risposte di "Stana le tue spese"

@@ -79,12 +79,16 @@ window.MF_CATEGORIE_BASE = [
     descrizione: 'Il tuo secondo stipendio se hai un secondo lavoro come dipendente, oppure lo stipendio del partner, se hai un partner e fate il budget insieme' },
   { id: 'entrate-piva', tipo: 'entrata', icona: '💵', nome: 'Entrate P.IVA',
     descrizione: 'Gli incassi della tua attività, se hai partita IVA' },
+  { id: 'buoni-pasto', tipo: 'entrata', icona: '💵', nome: 'Buoni Pasto',
+    descrizione: 'Il valore dei buoni pasto che ricevi dal lavoro' },
   { id: 'regali-famiglia', tipo: 'entrata', icona: '💵', nome: 'Regali Famiglia',
     descrizione: 'I soldi che regala la famiglia' },
   { id: 'rimborsi', tipo: 'entrata', icona: '💵', nome: 'Rimborsi',
     descrizione: 'I rimborsi, come il 730, quelli delle assicurazioni o qualsiasi altro tipo di rimborso' },
+  { id: 'fondo-accantonamenti', tipo: 'entrata', icona: '💵', nome: 'Fondo Accantonamenti',
+    descrizione: 'I soldi che prendi da quelli messi da parte negli accantonamenti per pagare una spesa futura che è arrivata, come i regali di Natale o il tagliando dell\'auto' },
   { id: 'altre-entrate', tipo: 'entrata', icona: '💵', nome: 'Altre Entrate',
-    descrizione: 'I buoni pasto e qualsiasi altro tipo di entrata che non rientra tra quelle elencate finora' }
+    descrizione: 'Qualsiasi altro tipo di entrata che non rientra tra quelle elencate finora' }
 ];
 
 // Entrata speciale "Carta Di Credito": non si inserisce a mano,
