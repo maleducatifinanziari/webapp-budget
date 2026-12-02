@@ -360,3 +360,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .scheda-percorso h2 { margin-bottom: 6px; }
 .percorso-fatto { font-size: 14px; color: var(--testo-tenue); margin: 0 0 12px; }
 .link { background: none; border: 0; padding: 0; color: var(--mf-navy); font-weight: 600; text-decoration: underline; cursor: pointer; font-size: inherit; }
+
+/* Promemoria nel calendario (sezione Backup) */
+.promemoria { border-top: 1px solid #e3edf5; padding-top: 12px; margin-top: 12px; }
+.promemoria p { margin: 2px 0 8px; }
+.promemoria .campo { margin-bottom: 10px; }
