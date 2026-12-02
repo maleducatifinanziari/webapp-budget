@@ -685,6 +685,18 @@
       </section>
 
       <section class="scheda">
+        <h3 style="margin-bottom:6px">⏰ Promemoria di ogni sera</h3>
+        <p class="piccolo">Tracciare le spese è il secondo Rituale di Ricchezza. Se lo fai un po' ogni sera bastano due minuti, invece di un'ora a fine mese a ricostruire tutto. Aggiungi al calendario del telefono un promemoria che ogni giorno ti chiede <em>"Hai segnato le spese di oggi?"</em>, con il link per aprire l'app.</p>
+        <label class="campo" style="max-width:180px"><span>A che ora?</span>
+          <input type="time" id="ora-promemoria" value="21:00"></label>
+        <div class="fila-pulsanti">
+          <button type="button" class="btn ${ios ? 'btn-primario' : 'btn-secondario'}" data-azione="promemoria-ics">${ios ? 'Aggiungi al calendario' : 'iPhone e altri calendari'}</button>
+          <button type="button" class="btn ${ios ? 'btn-secondario' : 'btn-primario'}" data-azione="promemoria-google">Google Calendar</button>
+        </div>
+        <p class="tenue piccolo" style="margin-top:8px">Se poi vuoi cambiare l'orario o toglierlo, lo fai direttamente dal calendario.</p>
+      </section>
+
+      <section class="scheda">
         <h3 style="margin-bottom:6px">📱 Installa l'app sul telefono</h3>
         ${installata ? '<p class="piccolo">✅ L\'app è installata su questo dispositivo.</p>' : `
           <p class="piccolo">Mettila sulla schermata Home: la apri come un'app normale e il telefono non cancella i tuoi dati.</p>
@@ -888,6 +900,69 @@
     dati.impostazioni.ultimoBackup = new Date().toISOString();
     salva(); renderPrincipale();
     mostraAvviso('Copia scaricata: conservala in un posto sicuro');
+  }
+
+  // ---------- Promemoria nel calendario ----------
+  const PROMEMORIA = {
+    titolo: 'Hai segnato le spese di oggi?',
+    testo: 'Bastano due minuti: apri l\'app del budget e segna le spese effettive di oggi.',
+    link: 'https://app.maleducatifinanziari.com'
+  };
+
+  // Prima data e ora del promemoria: oggi, oppure domani se l'orario è già passato
+  function inizioPromemoria() {
+    const campo = document.getElementById('ora-promemoria');
+    const [h, m] = ((campo && campo.value) || '21:00').split(':').map(Number);
+    const d = new Date();
+    d.setHours(h || 0, m || 0, 0, 0);
+    if (d <= new Date()) d.setDate(d.getDate() + 1);
+    return d;
+  }
+
+  // Data e ora nel formato dei calendari (es. 20261203T210000), con l'ora locale
+  function formatoCalendario(d) {
+    const p = n => String(n).padStart(2, '0');
+    return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + 'T' + p(d.getHours()) + p(d.getMinutes()) + '00';
+  }
+
+  // File .ics: lo aprono il calendario di iPhone, Outlook e quasi tutti gli altri
+  function promemoriaIcs() {
+    const inizio = inizioPromemoria();
+    const fine = new Date(inizio.getTime() + 5 * 60000);
+    const testoIcs = s => s.replace(/\\/g, '\\\\').replace(/([,;])/g, '\\$1');
+    const adesso = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+    const righe = [
+      'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Maleducati Finanziari//Budget//IT',
+      'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+      'BEGIN:VEVENT',
+      'UID:promemoria-spese-' + Date.now() + '@maleducatifinanziari.com',
+      'DTSTAMP:' + adesso,
+      'DTSTART:' + formatoCalendario(inizio),
+      'DTEND:' + formatoCalendario(fine),
+      'RRULE:FREQ=DAILY',
+      'SUMMARY:' + testoIcs(PROMEMORIA.titolo),
+      'DESCRIPTION:' + testoIcs(PROMEMORIA.testo + '\n' + PROMEMORIA.link).replace(/\n/g, '\\n'),
+      'URL:' + PROMEMORIA.link,
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + testoIcs(PROMEMORIA.titolo), 'TRIGGER:PT0M', 'END:VALARM',
+      'END:VEVENT', 'END:VCALENDAR'
+    ];
+    scaricaFile('promemoria-spese.ics', righe.join('\r\n') + '\r\n', 'text/calendar;charset=utf-8');
+    mostraAvviso('Apri il file scaricato per aggiungerlo al calendario');
+  }
+
+  // Google Calendar: apre la pagina di creazione dell'evento già compilata
+  function promemoriaGoogle() {
+    const inizio = inizioPromemoria();
+    const fine = new Date(inizio.getTime() + 5 * 60000);
+    const parametri = new URLSearchParams({
+      action: 'TEMPLATE',
+      text: PROMEMORIA.titolo,
+      details: PROMEMORIA.testo + '\n' + PROMEMORIA.link,
+      dates: formatoCalendario(inizio) + '/' + formatoCalendario(fine),
+      recur: 'RRULE:FREQ=DAILY',
+      ctz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Rome'
+    });
+    window.open('https://calendar.google.com/calendar/render?' + parametri.toString(), '_blank', 'noopener');
   }
 
   function ripristinaBackup(file) {
@@ -1119,6 +1194,8 @@
       case 'guida-budget': window.MF_GUIDA.avvia('budget', el.dataset.mese); break;
       case 'backup': scaricaBackup(); break;
       case 'esporta-excel': esportaExcel(); break;
+      case 'promemoria-ics': promemoriaIcs(); break;
+      case 'promemoria-google': promemoriaGoogle(); break;
       case 'installa':
         if (promptInstallazione) { promptInstallazione.prompt(); promptInstallazione = null; }
         break;
