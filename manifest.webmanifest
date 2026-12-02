@@ -1,0 +1,16 @@
+{
+  "name": "Il tuo Budget — Maleducati Finanziari",
+  "short_name": "Budget MF",
+  "description": "L'app del budget del corso Budget a Prova di Bomba",
+  "lang": "it",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#003a64",
+  "theme_color": "#003a64",
+  "icons": [
+    { "src": "icone/icona-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icone/icona-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icone/icona-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

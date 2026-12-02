@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Il tuo Budget — Maleducati Finanziari</title>
+  <meta name="description" content="L'app del budget del corso Budget a Prova di Bomba di Maleducati Finanziari">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#003a64">
+
+  <!-- Per l'installazione sul telefono (schermata Home) -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icone/icona.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icone/icona-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Budget MF">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+
+  <!-- Font del brand (stessi delle landing) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Antonio:wght@400;700&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="stile.css">
+</head>
+<body>
+  <!-- Tutto il contenuto viene disegnato da app.js dentro questo contenitore -->
+  <div id="app"></div>
+
+  <!-- Finestra per aggiungere/modificare (movimenti e categorie) -->
+  <dialog id="finestra" class="finestra"></dialog>
+
+  <!-- Messaggi brevi in basso -->
+  <div id="avviso" class="avviso" role="status" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="categorie.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
