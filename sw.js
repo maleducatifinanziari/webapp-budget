@@ -2,8 +2,8 @@
 // Strategia: prima prova a scaricare la versione aggiornata dalla rete,
 // se non c'è connessione usa la copia salvata.
 // Quando si pubblica una versione nuova, aumentare il numero qui sotto.
-const VERSIONE = 'budget-mf-v1';
-const FILE = ['./', 'index.html', 'stile.css', 'app.js', 'categorie.js', 'config.js', 'manifest.webmanifest', 'icone/icona.svg', 'icone/icona-192.png'];
+const VERSIONE = 'budget-mf-v2';
+const FILE = ['./', 'index.html', 'stile.css', 'app.js', 'categorie.js', 'domande.js', 'guida.js', 'config.js', 'manifest.webmanifest', 'icone/icona.svg', 'icone/icona-192.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSIONE).then(c => c.addAll(FILE)).then(() => self.skipWaiting()));

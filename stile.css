@@ -298,3 +298,65 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .testata h1 { font-size: 20px; }
   .tabella th, .tabella td { font-size: 13px; padding: 7px 2px; }
 }
+
+/* ===== Percorso guidato ===== */
+.guida { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+.guida-testa {
+  background: var(--mf-navy); color: var(--mf-white);
+  padding: 12px 0 14px; padding-top: calc(12px + env(safe-area-inset-top));
+  position: sticky; top: 0; z-index: 10;
+}
+.guida-riga { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.guida-passo { font-size: 13px; color: var(--mf-light); }
+.guida-esci { background: rgba(255,255,255,.14); color: var(--mf-white); }
+.guida-esci:hover { background: rgba(255,255,255,.24); }
+.guida-barra { height: 5px; background: rgba(255,255,255,.2); border-radius: 3px; margin-top: 10px; overflow: hidden; }
+.guida-barra span { display: block; height: 100%; background: var(--mf-yellow); border-radius: 3px; transition: width .3s; }
+.guida-corpo { flex: 1; padding-top: 20px; padding-bottom: 24px; max-width: 640px; }
+.guida-piede {
+  position: sticky; bottom: 0; background: var(--mf-white); border-top: 1px solid var(--bordo);
+  padding: 12px 0 calc(12px + env(safe-area-inset-bottom));
+}
+.guida-piede .contenitore { max-width: 640px; }
+.guida-eroe { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.guida-eroe h1 { font-size: 32px; }
+.guida-ico { font-size: 40px; line-height: 1; }
+.guida-cat { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 14px; }
+.ico-cat.grande {
+  width: 52px; height: 52px; font-size: 28px; border-radius: 14px; flex: none;
+  display: grid; place-items: center; background: #e1edf6;
+}
+.guida-gruppo {
+  font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--mf-blue); margin-bottom: 6px;
+}
+.griglia-mesi { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.griglia-mesi .campo span { font-size: 13px; }
+@media (max-width: 420px) { .griglia-mesi { grid-template-columns: 1fr; gap: 0; } }
+.guida-totale {
+  background: var(--mf-white); border: 1px solid var(--bordo); border-radius: var(--raggio);
+  padding: 12px 14px; margin: 6px 0 10px; font-variant-numeric: tabular-nums;
+}
+.domanda { padding: 4px 0 2px; border-top: 1px solid #e3edf5; padding-top: 14px; margin-bottom: 6px; }
+.scheda .domanda:first-child, .scheda .gia-inserite + .domanda { border-top: 0; padding-top: 0; }
+.spunta { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--testo-tenue); margin: -6px 0 10px; cursor: pointer; }
+.spunta input { width: 18px; height: 18px; accent-color: var(--mf-navy); }
+.riga-extra { display: grid; grid-template-columns: 1fr 110px 34px; gap: 8px; align-items: center; margin-bottom: 10px; }
+.riga-extra input {
+  border: 1.5px solid var(--bordo); border-radius: 10px; padding: 10px 12px; min-height: 44px; font-size: 16px; width: 100%; background: var(--mf-white);
+}
+.riga-extra .spunta { grid-column: 1 / -1; margin: -4px 0 0; }
+.gia-inserite { background: #f3f8fc; border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; }
+.riga-gia { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; padding: 3px 0; }
+.riga-taglia { display: grid; grid-template-columns: 34px 1fr 110px; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid #edf3f8; }
+.riga-taglia:first-of-type { border-top: 0; }
+.riga-taglia input {
+  border: 1.5px solid var(--bordo); border-radius: 10px; padding: 10px; min-height: 44px; font-size: 16px; width: 100%; text-align: right;
+}
+.riga-taglia .ico-cat { width: 34px; height: 34px; border-radius: 10px; background: #eef5fb; display: grid; place-items: center; font-size: 18px; }
+.capacita-viva { position: sticky; top: 92px; z-index: 5; margin-bottom: 14px; }
+.cifra .valore.negativo, .cifra.evidenza .valore.negativo { color: #ff9b94; }
+.cifra:not(.evidenza) .valore.negativo { color: var(--rosso); }
+.scheda-percorso { border: 2px solid var(--mf-yellow); background: #fffdf3; }
+.scheda-percorso h2 { margin-bottom: 6px; }
+.percorso-fatto { font-size: 14px; color: var(--testo-tenue); margin: 0 0 12px; }
+.link { background: none; border: 0; padding: 0; color: var(--mf-navy); font-weight: 600; text-decoration: underline; cursor: pointer; font-size: inherit; }

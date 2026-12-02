@@ -75,6 +75,8 @@
     let s = String(testo || '').replace(/[€\s]/g, '');
     if (!s) return NaN;
     if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+    // "1.500" o "12.000" senza virgola: il punto è quello delle migliaia
+    else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
     return Number(s);
   }
 
@@ -159,6 +161,8 @@
       if (!d.categorie.some(x => x.id === c.id)) d.categorie.push(Object.assign({}, c, { attiva: true, personalizzata: false }));
     });
     d.categorie.forEach(c => { if (c.fissa) c.attiva = true; });
+    d.stana = d.stana || null;      // risposte di "Stana le tue spese"
+    d.guidati = d.guidati || {};    // mesi costruiti con il budget guidato
     d.app = 'mf-budget';
     d.versione = 1;
     return d;
@@ -270,6 +274,7 @@
   function render() {
     if (!haAccesso()) return renderAccesso();
     if (!dati.impostazioni.benvenutoFatto) return renderBenvenuto();
+    if (ui.guida) return window.MF_GUIDA.render();
     renderPrincipale();
   }
 
@@ -364,7 +369,8 @@
     $app.querySelector('[data-inizia]').addEventListener('click', () => {
       imp.benvenutoFatto = true; salva();
       ui.vista = 'movimenti';
-      render(); window.scrollTo(0, 0);
+      // Primo passo del metodo: stanare le spese
+      window.MF_GUIDA.avvia('stana');
     });
   }
 
@@ -445,6 +451,7 @@
 
     return `
       ${htmlBannerBackup()}
+      ${fase === 'previsto' ? window.MF_GUIDA.htmlScheda() : ''}
       <div class="linguette" role="tablist">
         <button type="button" role="tab" data-azione="fase" data-fase="previsto" class="${fase === 'previsto' ? 'attivo' : ''}">Previste</button>
         <button type="button" role="tab" data-azione="fase" data-fase="effettivo" class="${fase === 'effettivo' ? 'attivo' : ''}">Effettive</button>
@@ -1108,6 +1115,8 @@
       case 'modifica': apriMovimento({ id: el.dataset.id }); break;
       case 'nuova-cat': apriCategoria(); break;
       case 'modifica-cat': apriCategoria(el.dataset.id); break;
+      case 'guida-stana': window.MF_GUIDA.avvia('stana'); break;
+      case 'guida-budget': window.MF_GUIDA.avvia('budget', el.dataset.mese); break;
       case 'backup': scaricaBackup(); break;
       case 'esporta-excel': esportaExcel(); break;
       case 'installa':
@@ -1116,7 +1125,7 @@
       case 'cancella-tutto': {
         const ok = await chiedi('Cancellare tutti i dati?', '<p>Verranno eliminati tutti i movimenti e le categorie da questo dispositivo. <strong>Non si può annullare.</strong></p><p>Se non hai una copia, scaricala prima dalla sezione Backup.</p>', { ok: 'Cancella tutto', pericolo: true });
         if (!ok) return;
-        dati = datiIniziali(); ui.passo = 1; salva(); render();
+        dati = datiIniziali(); ui.passo = 1; ui.guida = null; salva(); render();
         break;
       }
     }
@@ -1143,6 +1152,13 @@
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }
+
+  // Funzioni a disposizione del percorso guidato (guida.js)
+  window.MF_APP = {
+    dati: () => dati, ui, GRUPPI, salva, render, renderPrincipale,
+    esc, euro, perc, nomeMese, spostaMese, meseDi, oggiISO, dataBreve, nuovoId, leggiImporto,
+    categoria, categorieDi, calcolaRiepilogo, mostraAvviso, chiedi
+  };
 
   caricaDati();
   if (haAccesso()) chiediArchivioPermanente();
