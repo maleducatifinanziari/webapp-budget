@@ -27,7 +27,8 @@
     fase: 'previsto',         // previsto | effettivo
     mese: meseDi(oggiISO()),  // mese visualizzato, formato AAAA-MM
     passo: 1,                 // passo della schermata di benvenuto
-    profilo: null             // scelta del profilo in corso (prima di salvarla)
+    profilo: null,            // scelta del profilo in corso (prima di salvarla)
+    cambiaProfilo: false      // true mentre si cambia il profilo dalla sezione Backup
   };
 
   // =====================================================================
@@ -284,7 +285,8 @@
   function render() {
     if (!haAccesso()) return renderAccesso();
     if (!dati.impostazioni.benvenutoFatto) return renderBenvenuto();
-    if (!dati.profilo) return renderProfilo(true);
+    if (!dati.profilo) return renderProfilo('novita');
+    if (ui.cambiaProfilo) return renderProfilo('cambia');
     if (ui.guida) return window.MF_GUIDA.render();
     renderPrincipale();
   }
@@ -344,12 +346,21 @@
     ]
   };
 
-  // Profilo scelto in questa schermata (si salva solo quando è completo)
-  function renderProfilo(daSolo) {
+  // Descrizione del profilo salvato, per la sezione Backup
+  function testoProfilo(p) {
+    const per = OPZIONI_PER.find(o => o.id === p.per);
+    const lav = (OPZIONI_LAVORO[p.per] || []).find(o => o.id === p.lavoro);
+    return (per ? per.titolo : '') + (lav ? ' · ' + lav.titolo : '');
+  }
+
+  // Schermata del profilo (si salva solo quando è completo).
+  // modo: 'benvenuto' (passo 1 dell'accoglienza), 'novita' (chi aveva già l'app), 'cambia' (dalla sezione Backup)
+  function renderProfilo(modo) {
+    const daSolo = modo !== 'benvenuto';
     document.body.classList.add('senza-menu');
     const scelta = ui.profilo || (dati.profilo ? { per: dati.profilo.per, lavoro: dati.profilo.lavoro } : {});
     ui.profilo = scelta;
-    const passi = daSolo ? '' : `<div class="passi"><span class="fatto"></span><span></span><span></span></div>`;
+    const passi = modo !== 'benvenuto' ? '' : `<div class="passi"><span class="fatto"></span><span></span><span></span></div>`;
     const bottoni = (opzioni, attr, valore) => opzioni.map(o =>
       `<button type="button" ${attr}="${o.id}" class="${valore === o.id ? 'scelto' : ''}"><span class="ico">${o.ico}</span><span><strong>${esc(o.titolo)}</strong><span class="tenue piccolo">${esc(o.testo)}</span></span></button>`).join('');
     const lavoro = scelta.per ? `
@@ -360,26 +371,33 @@
       <div class="schermo-intero">
         <div class="alto"><div class="contenitore">
           ${passi}
-          <div class="marchio">${daSolo ? 'Una novità nell\'app' : 'Passo 1 di 3'}</div>
-          <h1>Diamo forma al tuo budget</h1>
-          <p>${daSolo ? 'Per cucire il percorso su di te abbiamo bisogno di sapere due cose. Ci vuole un attimo.' : 'Prima di iniziare lo cuciamo su di te. Ci vuole un minuto.'}</p>
+          <div class="marchio">${modo === 'novita' ? 'Una novità nell\'app' : modo === 'cambia' ? 'Il tuo profilo' : 'Passo 1 di 3'}</div>
+          <h1>${modo === 'cambia' ? 'Cambia il tuo profilo' : 'Diamo forma al tuo budget'}</h1>
+          <p>${modo === 'novita' ? 'Per cucire il percorso su di te abbiamo bisogno di sapere due cose. Ci vuole un attimo.' : modo === 'cambia' ? 'La tua situazione è cambiata? Aggiorna le risposte: i movimenti e i budget che hai già inserito restano dove sono.' : 'Prima di iniziare lo cuciamo su di te. Ci vuole un minuto.'}</p>
         </div></div>
         <div class="basso"><div class="contenitore">
           <h2 style="margin-bottom:6px">Per chi farai il budget?</h2>
           <div class="scelta-grande" style="margin:14px 0 20px">${bottoni(OPZIONI_PER, 'data-per', scelta.per)}</div>
           ${lavoro}
-          <button class="btn btn-primario btn-pieno" type="button" data-avanti ${scelta.per && scelta.lavoro ? '' : 'disabled'}>${daSolo ? 'Salva e continua' : 'Avanti'}</button>
+          ${modo === 'cambia' ? `<div class="fila-pulsanti">
+            <button class="btn btn-tenue" type="button" data-annulla>Annulla</button>
+            <button class="btn btn-primario" style="flex:1" type="button" data-avanti ${scelta.per && scelta.lavoro ? '' : 'disabled'}>Salva</button>
+          </div>` : `<button class="btn btn-primario btn-pieno" type="button" data-avanti ${scelta.per && scelta.lavoro ? '' : 'disabled'}>${daSolo ? 'Salva e continua' : 'Avanti'}</button>`}
         </div></div>
       </div>`;
+    const annulla = $app.querySelector('[data-annulla]');
+    if (annulla) annulla.addEventListener('click', () => {
+      ui.cambiaProfilo = false; ui.profilo = null; ui.vista = 'dati'; render(); window.scrollTo(0, 0);
+    });
     $app.querySelectorAll('[data-per]').forEach(b => b.addEventListener('click', () => {
       if (scelta.per !== b.dataset.per) scelta.lavoro = null;
       scelta.per = b.dataset.per;
-      renderProfilo(daSolo);
+      renderProfilo(modo);
       const dom = $app.querySelector('[data-lavoro]');
       if (dom) dom.scrollIntoView({ block: 'center', behavior: 'smooth' });
     }));
     $app.querySelectorAll('[data-lavoro]').forEach(b => b.addEventListener('click', () => {
-      scelta.lavoro = b.dataset.lavoro; renderProfilo(daSolo);
+      scelta.lavoro = b.dataset.lavoro; renderProfilo(modo);
       $app.querySelector('[data-avanti]').scrollIntoView({ block: 'center', behavior: 'smooth' });
     }));
     $app.querySelector('[data-avanti]').addEventListener('click', () => {
@@ -388,6 +406,11 @@
       dati.profilo = { per: scelta.per, lavoro: o.id, lavori: o.lavori.slice() };
       ui.profilo = null;
       salva();
+      if (modo === 'cambia') {
+        ui.cambiaProfilo = false; ui.vista = 'dati'; render(); window.scrollTo(0, 0);
+        mostraAvviso('Profilo aggiornato');
+        return;
+      }
       if (daSolo) { render(); window.scrollTo(0, 0); return; }
       ui.passo = 2; renderBenvenuto(); window.scrollTo(0, 0);
     });
@@ -399,7 +422,7 @@
     const imp = dati.impostazioni;
     const passi = `<div class="passi"><span class="fatto"></span><span class="${ui.passo >= 2 ? 'fatto' : ''}"></span><span class="${ui.passo >= 3 ? 'fatto' : ''}"></span></div>`;
 
-    if (ui.passo === 1) return renderProfilo(false);
+    if (ui.passo === 1) return renderProfilo('benvenuto');
 
     if (ui.passo === 2) {
       $app.innerHTML = `
@@ -744,6 +767,11 @@
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
     return `
       ${htmlBannerBackup()}
+      ${dati.profilo ? `<section class="scheda">
+        <h3 style="margin-bottom:6px">👤 Il tuo profilo</h3>
+        <p class="piccolo">${esc(testoProfilo(dati.profilo))}</p>
+        <button type="button" class="btn btn-secondario" data-azione="cambia-profilo">Cambia</button>
+      </section>` : ''}
       <section class="scheda">
         <h3 style="margin-bottom:6px">💾 Fai una copia dei tuoi dati</h3>
         <p class="piccolo">I tuoi dati sono salvati <strong>solo su questo dispositivo</strong>. Scarica una copia ogni mese, per esempio quando fai la retrospettiva: se cambi telefono o il browser cancella i dati, con la copia recuperi tutto.</p>
@@ -1310,6 +1338,7 @@
       case 'nuova-cat': apriCategoria(); break;
       case 'modifica-cat': apriCategoria(el.dataset.id); break;
       case 'guida-stana': window.MF_GUIDA.avvia('stana'); break;
+      case 'cambia-profilo': ui.profilo = null; ui.cambiaProfilo = true; render(); window.scrollTo(0, 0); break;
       case 'guida-budget': window.MF_GUIDA.avvia('budget', el.dataset.mese); break;
       case 'backup': scaricaBackup(); break;
       case 'esporta-excel': esportaExcel(); break;
