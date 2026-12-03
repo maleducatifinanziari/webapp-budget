@@ -26,7 +26,8 @@
     vista: 'movimenti',       // movimenti | riepilogo | categorie | dati
     fase: 'previsto',         // previsto | effettivo
     mese: meseDi(oggiISO()),  // mese visualizzato, formato AAAA-MM
-    passo: 1                  // passo della schermata di benvenuto
+    passo: 1,                 // passo della schermata di benvenuto
+    profilo: null             // scelta del profilo in corso (prima di salvarla)
   };
 
   // =====================================================================
@@ -171,6 +172,7 @@
     // La prima versione di Stana chiedeva gli ultimi tre mesi: quelle risposte non servono più
     if (d.stana && !d.stana.risposte) d.stana = null;
     d.guidati = d.guidati || {};    // mesi costruiti con il budget guidato
+    d.profilo = d.profilo || null;  // per chi è il budget e che lavoro fa (vedi OPZIONI_LAVORO)
     d.app = 'mf-budget';
     d.versione = 1;
     return d;
@@ -282,6 +284,7 @@
   function render() {
     if (!haAccesso()) return renderAccesso();
     if (!dati.impostazioni.benvenutoFatto) return renderBenvenuto();
+    if (!dati.profilo) return renderProfilo(true);
     if (ui.guida) return window.MF_GUIDA.render();
     renderPrincipale();
   }
@@ -322,20 +325,90 @@
     });
   }
 
-  // ---------- Primo accesso: carta di credito e scelta delle categorie ----------
+  // ---------- Per chi è il budget e che lavoro fa ----------
+  // lavori: un elemento per persona ('dipendente' o 'piva').
+  // Per la coppia il budget personale è unico; ogni partita IVA avrà il suo budget a parte.
+  const OPZIONI_PER = [
+    { id: 'singolo', ico: '🙋', titolo: 'Solo per me', testo: 'Gestisco i soldi da sola o da solo' },
+    { id: 'coppia', ico: '💑', titolo: 'Per me e il mio partner', testo: 'Un budget unico per tutti e due' }
+  ];
+  const OPZIONI_LAVORO = {
+    singolo: [
+      { id: 'dipendente', ico: '🧑‍💼', titolo: 'Sono dipendente', testo: 'Ricevo uno stipendio ogni mese', lavori: ['dipendente'] },
+      { id: 'piva', ico: '💼', titolo: 'Ho la partita IVA', testo: 'Lavoro in proprio, come libero professionista o con una mia attività', lavori: ['piva'] }
+    ],
+    coppia: [
+      { id: 'dipendenti', ico: '🧑‍💼', titolo: 'Siamo entrambi dipendenti', testo: 'Riceviamo tutti e due uno stipendio', lavori: ['dipendente', 'dipendente'] },
+      { id: 'piva', ico: '💼', titolo: 'Abbiamo entrambi la partita IVA', testo: 'Lavoriamo in proprio tutti e due', lavori: ['piva', 'piva'] },
+      { id: 'misto', ico: '🤝', titolo: 'Uno dipendente, l\'altro con la partita IVA', testo: 'Uno riceve lo stipendio, l\'altro lavora in proprio', lavori: ['dipendente', 'piva'] }
+    ]
+  };
+
+  // Profilo scelto in questa schermata (si salva solo quando è completo)
+  function renderProfilo(daSolo) {
+    document.body.classList.add('senza-menu');
+    const scelta = ui.profilo || (dati.profilo ? { per: dati.profilo.per, lavoro: dati.profilo.lavoro } : {});
+    ui.profilo = scelta;
+    const passi = daSolo ? '' : `<div class="passi"><span class="fatto"></span><span></span><span></span></div>`;
+    const bottoni = (opzioni, attr, valore) => opzioni.map(o =>
+      `<button type="button" ${attr}="${o.id}" class="${valore === o.id ? 'scelto' : ''}"><span class="ico">${o.ico}</span><span><strong>${esc(o.titolo)}</strong><span class="tenue piccolo">${esc(o.testo)}</span></span></button>`).join('');
+    const lavoro = scelta.per ? `
+            <h2 style="margin-bottom:6px">${scelta.per === 'coppia' ? 'Che lavoro fate?' : 'Che lavoro fai?'}</h2>
+            <p class="tenue piccolo">Chi ha la partita IVA, oltre al budget personale, avrà anche un budget per la sua attività.</p>
+            <div class="scelta-grande" style="margin:14px 0 20px">${bottoni(OPZIONI_LAVORO[scelta.per], 'data-lavoro', scelta.lavoro)}</div>` : '';
+    $app.innerHTML = `
+      <div class="schermo-intero">
+        <div class="alto"><div class="contenitore">
+          ${passi}
+          <div class="marchio">${daSolo ? 'Una novità nell\'app' : 'Passo 1 di 3'}</div>
+          <h1>Diamo forma al tuo budget</h1>
+          <p>${daSolo ? 'Per cucire il percorso su di te abbiamo bisogno di sapere due cose. Ci vuole un attimo.' : 'Prima di iniziare lo cuciamo su di te. Ci vuole un minuto.'}</p>
+        </div></div>
+        <div class="basso"><div class="contenitore">
+          <h2 style="margin-bottom:6px">Per chi farai il budget?</h2>
+          <div class="scelta-grande" style="margin:14px 0 20px">${bottoni(OPZIONI_PER, 'data-per', scelta.per)}</div>
+          ${lavoro}
+          <button class="btn btn-primario btn-pieno" type="button" data-avanti ${scelta.per && scelta.lavoro ? '' : 'disabled'}>${daSolo ? 'Salva e continua' : 'Avanti'}</button>
+        </div></div>
+      </div>`;
+    $app.querySelectorAll('[data-per]').forEach(b => b.addEventListener('click', () => {
+      if (scelta.per !== b.dataset.per) scelta.lavoro = null;
+      scelta.per = b.dataset.per;
+      renderProfilo(daSolo);
+      const dom = $app.querySelector('[data-lavoro]');
+      if (dom) dom.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }));
+    $app.querySelectorAll('[data-lavoro]').forEach(b => b.addEventListener('click', () => {
+      scelta.lavoro = b.dataset.lavoro; renderProfilo(daSolo);
+      $app.querySelector('[data-avanti]').scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }));
+    $app.querySelector('[data-avanti]').addEventListener('click', () => {
+      const o = OPZIONI_LAVORO[scelta.per].find(x => x.id === scelta.lavoro);
+      if (!o) return;
+      dati.profilo = { per: scelta.per, lavoro: o.id, lavori: o.lavori.slice() };
+      ui.profilo = null;
+      salva();
+      if (daSolo) { render(); window.scrollTo(0, 0); return; }
+      ui.passo = 2; renderBenvenuto(); window.scrollTo(0, 0);
+    });
+  }
+
+  // ---------- Primo accesso: profilo, carta di credito e scelta delle categorie ----------
   function renderBenvenuto() {
     document.body.classList.add('senza-menu');
     const imp = dati.impostazioni;
-    const passi = `<div class="passi"><span class="fatto"></span><span class="${ui.passo >= 2 ? 'fatto' : ''}"></span></div>`;
+    const passi = `<div class="passi"><span class="fatto"></span><span class="${ui.passo >= 2 ? 'fatto' : ''}"></span><span class="${ui.passo >= 3 ? 'fatto' : ''}"></span></div>`;
 
-    if (ui.passo === 1) {
+    if (ui.passo === 1) return renderProfilo(false);
+
+    if (ui.passo === 2) {
       $app.innerHTML = `
         <div class="schermo-intero">
           <div class="alto"><div class="contenitore">
             ${passi}
-            <div class="marchio">Passo 1 di 2</div>
-            <h1>Diamo forma al tuo budget</h1>
-            <p>Prima di iniziare lo cuciamo su di te. Ci vuole un minuto.</p>
+            <div class="marchio">Passo 2 di 3</div>
+            <h1>La carta di credito</h1>
+            <p>Ancora due domande e ci siamo.</p>
           </div></div>
           <div class="basso"><div class="contenitore">
             <h2 style="margin-bottom:6px">Usi la carta di credito?</h2>
@@ -344,13 +417,17 @@
               <button type="button" data-carta="si" class="${imp.usaCarta ? 'scelto' : ''}"><span class="ico">💳</span><span><strong>Sì, la uso</strong><span class="tenue piccolo">Pianifico e traccio anche le spese con la carta</span></span></button>
               <button type="button" data-carta="no" class="${!imp.usaCarta ? 'scelto' : ''}"><span class="ico">🚫</span><span><strong>No, non la uso</strong><span class="tenue piccolo">Potrai attivarla quando vuoi</span></span></button>
             </div>
-            <button class="btn btn-primario btn-pieno" type="button" data-avanti>Avanti</button>
+            <div class="fila-pulsanti">
+              <button class="btn btn-tenue" type="button" data-indietro>Indietro</button>
+              <button class="btn btn-primario" style="flex:1" type="button" data-avanti>Avanti</button>
+            </div>
           </div></div>
         </div>`;
+      $app.querySelector('[data-indietro]').addEventListener('click', () => { ui.passo = 1; renderBenvenuto(); window.scrollTo(0, 0); });
       $app.querySelectorAll('[data-carta]').forEach(b => b.addEventListener('click', () => {
         imp.usaCarta = b.dataset.carta === 'si'; salva(); renderBenvenuto();
       }));
-      $app.querySelector('[data-avanti]').addEventListener('click', () => { ui.passo = 2; renderBenvenuto(); window.scrollTo(0, 0); });
+      $app.querySelector('[data-avanti]').addEventListener('click', () => { ui.passo = 3; renderBenvenuto(); window.scrollTo(0, 0); });
       return;
     }
 
@@ -358,7 +435,7 @@
       <div class="schermo-intero">
         <div class="alto"><div class="contenitore">
           ${passi}
-          <div class="marchio">Passo 2 di 2</div>
+          <div class="marchio">Passo 3 di 3</div>
           <h1>Scegli le tue categorie</h1>
           <p>Spegni quelle che non ti riguardano (per esempio "Figli" se non hai figli). Potrai riaccenderle, o crearne di nuove, quando vuoi dalla sezione Categorie.</p>
         </div></div>
@@ -373,7 +450,7 @@
         </div></div>
       </div>`;
     collegaInterruttoriCategorie();
-    $app.querySelector('[data-indietro]').addEventListener('click', () => { ui.passo = 1; renderBenvenuto(); });
+    $app.querySelector('[data-indietro]').addEventListener('click', () => { ui.passo = 2; renderBenvenuto(); window.scrollTo(0, 0); });
     $app.querySelector('[data-inizia]').addEventListener('click', () => {
       imp.benvenutoFatto = true; salva();
       ui.vista = 'movimenti';
