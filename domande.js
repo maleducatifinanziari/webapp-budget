@@ -100,6 +100,132 @@ window.MF_DOMANDE = {
   ]
 };
 
+// =====================================================================
+// STANA LE TUE SPESE — domande categoria per categoria
+// Si cercano solo le spese che si fanno OGNI MESE.
+// Tipi di domanda:
+//   sino    → risposta Sì / No
+//   scelta  → una risposta tra quelle in "opzioni"
+//   importo → una cifra in euro (al mese). Con frequenza: true si chiede
+//             anche se arriva ogni mese o ogni due mesi (es. bollette)
+// se: 'id'        → la domanda compare solo se alla domanda "id" si risponde Sì
+// se: 'id=valore' → compare solo se alla domanda "id" si sceglie quel valore
+// Le cifre (importo) diventano le voci di partenza del budget guidato.
+// =====================================================================
+
+// Categorie che NON compaiono in Stana: non sono spese di tutti i mesi
+// (le partite IVA avranno un percorso a parte)
+window.MF_STANA_ESCLUSE = ['tasse-piva', 'spese-piva', 'viaggi', 'regali', 'tecnologia'];
+
+window.MF_STANA = {
+  'casa': { voci: [
+    { id: 'affitto-si', tipo: 'sino', domanda: 'Paghi un affitto o un mutuo?' },
+    { id: 'affitto', tipo: 'importo', se: 'affitto-si', descrizione: 'Affitto / Mutuo', domanda: 'Quanto paghi ogni mese?' },
+    { id: 'condominio-si', tipo: 'sino', domanda: 'In aggiunta, paghi delle spese condominiali ogni mese?' },
+    { id: 'condominio', tipo: 'importo', se: 'condominio-si', descrizione: 'Spese condominiali', domanda: 'Quanto paghi ogni mese di condominio?' },
+    { id: 'energia', tipo: 'scelta', domanda: 'Hai sia la luce che il gas?', opzioni: [{ v: 'entrambi', t: 'Sì, luce e gas' }, { v: 'luce', t: 'Solo la luce' }] },
+    { id: 'luce', tipo: 'importo', se: 'energia', frequenza: 'La bolletta della luce ti arriva…', descrizione: 'Luce', domanda: 'Quanto paghi in media a bolletta?' },
+    { id: 'gas', tipo: 'importo', se: 'energia=entrambi', frequenza: 'La bolletta del gas ti arriva…', descrizione: 'Gas', domanda: 'Quanto paghi in media a bolletta?' },
+    { id: 'telefono', tipo: 'importo', descrizione: 'Internet sullo smartphone', domanda: 'Quanto paghi ogni mese per internet sullo smartphone?' },
+    { id: 'internet-si', tipo: 'sino', domanda: 'Hai internet anche in casa?' },
+    { id: 'internet', tipo: 'importo', se: 'internet-si', descrizione: 'Internet casa', domanda: 'Quanto paghi ogni mese?' }
+  ] },
+  'cibo': { voci: [
+    { id: 'spesa', tipo: 'importo', variabile: true, descrizione: 'Spesa al supermercato', domanda: 'Quanto spendi in media ogni mese al supermercato, per il cibo e l\'igiene?',
+      aiuto: 'Non includere il delivery e i pasti fuori, nei ristoranti.' }
+  ] },
+  'salute': { voci: [
+    { id: 'costanti-si', tipo: 'sino', domanda: 'Ci sono farmaci che compri in modo costante o visite mediche che fai tutti i mesi?' },
+    { id: 'costanti', tipo: 'importo', se: 'costanti-si', descrizione: 'Farmaci e visite regolari', domanda: 'Quanto spendi ogni mese per questi farmaci e queste visite?' },
+    { id: 'farmacia-si', tipo: 'sino', domanda: 'Sai più o meno quanto spendi in farmacia ogni mese?' },
+    { id: 'farmacia', tipo: 'importo', se: 'farmacia-si', variabile: true, descrizione: 'Farmacia', domanda: 'Indicalo qui: anche una somma approssimativa va bene.' }
+  ] },
+  'tasse': { voci: [
+    { id: 'mensili-si', tipo: 'sino', domanda: 'C\'è qualche tassa che paghi tutti i mesi?',
+      aiuto: 'Per esempio la TARI: in alcuni comuni si paga ogni mese, in altri una o due volte l\'anno. Le tasse che non paghi tutti i mesi, per ora non indicarle: quando costruiremo il budget, mese per mese, vedremo quando inserirle.' },
+    { id: 'mensili', tipo: 'importo', se: 'mensili-si', descrizione: 'Tasse mensili', domanda: 'Quanto paghi ogni mese?' }
+  ] },
+  'debiti': { intro: 'Qui vanno le rate che paghi ogni mese: per esempio il finanziamento dell\'auto, un prestito o un elettrodomestico a rate.', voci: [
+    { id: 'rate-si', tipo: 'sino', domanda: 'Stai pagando delle rate?' },
+    { id: 'rate', tipo: 'importo', se: 'rate-si', descrizione: 'Rate', domanda: 'Fai la somma delle rate che paghi ogni mese: quanto paghi in tutto?' },
+    { id: 'carta', tipo: 'importo', soloCarta: true, descrizione: 'Addebito carta di credito', domanda: 'Quanto ti viene addebitato in media ogni mese per le spese fatte con la carta di credito il mese prima?' }
+  ] },
+  'figli-essenziali': { intro: 'Se hai figli, qui vanno tutte le spese essenziali che fai per loro regolarmente: spese scolastiche, vestiti, medicine, visite mediche, parrucchiere, mezzi pubblici. Non contare la spesa alimentare, perché quella la fai per tutti.', voci: [
+    { id: 'essenziali', tipo: 'importo', descrizione: 'Spese essenziali per i figli', domanda: 'Prova a fare una stima: quanto spendi ogni mese?',
+      aiuto: 'Non serve essere precisi: con il passare dei mesi avrai la situazione sempre più chiara. Al momento ci serve un numero indicativo.' }
+  ] },
+  'trasporti': { intro: 'Qui cerchiamo di stanare le spese che fai ogni mese per spostarti.', voci: [
+    { id: 'auto-si', tipo: 'sino', domanda: 'Hai l\'auto?' },
+    { id: 'carburante', tipo: 'importo', se: 'auto-si', variabile: true, descrizione: 'Carburante', domanda: 'Quanto spendi di benzina in media ogni mese?' },
+    { id: 'manutenzione-si', tipo: 'sino', se: 'auto-si', domanda: 'C\'è qualche manutenzione che fai tutti i mesi?',
+      aiuto: 'Le spese di manutenzione che non fai tutti i mesi, per ora non contarle.' },
+    { id: 'manutenzione', tipo: 'importo', se: 'manutenzione-si', descrizione: 'Manutenzione auto', domanda: 'Quanto spendi ogni mese?' },
+    { id: 'mezzi-si', tipo: 'sino', domanda: 'Prendi i mezzi pubblici e hai un costo mensile?',
+      aiuto: 'Se paghi un abbonamento annuale, per ora non tenerne conto.' },
+    { id: 'mezzi', tipo: 'importo', se: 'mezzi-si', descrizione: 'Mezzi pubblici', domanda: 'Quanto spendi ogni mese?' }
+  ] },
+  'vestiti': { voci: [
+    { id: 'vestiti-si', tipo: 'sino', domanda: 'Compri qualcosa tutti i mesi?', aiuto: 'Se non compri tutti i mesi, per ora non indicare nulla.' },
+    { id: 'vestiti', tipo: 'importo', se: 'vestiti-si', variabile: true, descrizione: 'Vestiti e scarpe', domanda: 'Quanto spendi in media ogni mese?' }
+  ] },
+  'beauty': { intro: 'Facciamo il totale della tua spesa beauty di ogni mese.', voci: [
+    { id: 'parrucchiere-si', tipo: 'sino', domanda: 'Vai dal parrucchiere ogni mese, o anche più volte al mese?' },
+    { id: 'parrucchiere', tipo: 'importo', se: 'parrucchiere-si', variabile: true, descrizione: 'Parrucchiere', domanda: 'Quanto spendi in tutto ogni mese per il parrucchiere?' },
+    { id: 'estetista-si', tipo: 'sino', domanda: 'Vai dall\'estetista?' },
+    { id: 'estetista', tipo: 'importo', se: 'estetista-si', variabile: true, descrizione: 'Estetista', domanda: 'Quanto spendi in media ogni mese?' },
+    { id: 'cosmetici-si', tipo: 'sino', domanda: 'Compri cosmetici o profumi regolarmente?' },
+    { id: 'cosmetici', tipo: 'importo', se: 'cosmetici-si', variabile: true, descrizione: 'Cosmetici e profumi', domanda: 'Quanto spendi in media ogni mese?' }
+  ] },
+  'sport': { intro: 'Se i costi non sono mensili ma saltuari, o se per esempio paghi l\'abbonamento una volta l\'anno, per ora non indicarli qui.', voci: [
+    { id: 'palestra-si', tipo: 'sino', domanda: 'Hai un abbonamento in palestra che paghi tutti i mesi?' },
+    { id: 'palestra', tipo: 'importo', se: 'palestra-si', descrizione: 'Palestra', domanda: 'Quanto paghi ogni mese?' },
+    { id: 'attrezzatura-si', tipo: 'sino', domanda: 'Compri attrezzatura sportiva regolarmente?' },
+    { id: 'attrezzatura', tipo: 'importo', se: 'attrezzatura-si', variabile: true, descrizione: 'Attrezzatura sportiva', domanda: 'Quanto spendi in media ogni mese?' }
+  ] },
+  'formazione': { voci: [
+    { id: 'retta-si', tipo: 'sino', domanda: 'Paghi una retta mensile per qualche corso?' },
+    { id: 'retta', tipo: 'importo', se: 'retta-si', descrizione: 'Corsi', domanda: 'Quanto paghi ogni mese?' },
+    { id: 'libri-si', tipo: 'sino', domanda: 'Compri libri regolarmente, tutti i mesi?' },
+    { id: 'libri', tipo: 'importo', se: 'libri-si', variabile: true, descrizione: 'Libri', domanda: 'Quanto spendi in media ogni mese?' },
+    { id: 'altro-si', tipo: 'sino', domanda: 'Hai altri costi di formazione che paghi regolarmente ogni mese?' },
+    { id: 'altro', tipo: 'importo', se: 'altro-si', descrizione: 'Altra formazione', domanda: 'Quanto spendi ogni mese?' }
+  ] },
+  'assicurazioni': { voci: [
+    { id: 'mensili-si', tipo: 'sino', domanda: 'C\'è qualche assicurazione che paghi con una rata mensile?' },
+    { id: 'mensili', tipo: 'importo', se: 'mensili-si', descrizione: 'Assicurazioni', domanda: 'Fai la somma delle polizze che paghi ogni mese: quanto paghi in tutto?' }
+  ] },
+  'figli-extra': { intro: 'Qui mettiamo le spese extra che fai per i figli: paghetta, giochi, sport e altri acquisti non essenziali.', voci: [
+    { id: 'extra', tipo: 'importo', variabile: true, descrizione: 'Extra per i figli', domanda: 'Cerca di fare una media: quanto spendi ogni mese?',
+      aiuto: 'Poi, mese dopo mese, andremo ad affinarla.' }
+  ] },
+  'abbonamenti': { voci: [
+    { id: 'tv-si', tipo: 'sino', domanda: 'Hai la TV a pagamento?' },
+    { id: 'tv', tipo: 'importo', se: 'tv-si', descrizione: 'Abbonamenti TV', domanda: 'Fai la somma degli abbonamenti TV che paghi ogni mese: quanto paghi in tutto?' },
+    { id: 'app-si', tipo: 'sino', domanda: 'Hai abbonamenti ad app o giornali?' },
+    { id: 'app', tipo: 'importo', se: 'app-si', descrizione: 'App e giornali', domanda: 'Quanto paghi in tutto ogni mese?' },
+    { id: 'altri-si', tipo: 'sino', domanda: 'Hai altri tipi di abbonamenti che paghi ogni mese?' },
+    { id: 'altri', tipo: 'importo', se: 'altri-si', descrizione: 'Altri abbonamenti', domanda: 'Quanto paghi in tutto ogni mese?' }
+  ] },
+  'bar': { intro: 'Prova a fare una media: guarda le spese del mese scorso sull\'app della tua banca e vai a memoria per le volte che hai pagato in contanti.', voci: [
+    { id: 'bar', tipo: 'importo', variabile: true, descrizione: 'Bar', domanda: 'Quanto spendi ogni mese al bar per colazioni, merende o aperitivi?' },
+    { id: 'ristoranti', tipo: 'importo', variabile: true, descrizione: 'Ristoranti', domanda: 'E per pranzi o cene al ristorante?' },
+    { id: 'delivery', tipo: 'importo', variabile: true, descrizione: 'Delivery', domanda: 'E per il cibo a domicilio (delivery)?' }
+  ] },
+  'hobby': { voci: [
+    { id: 'uscite-si', tipo: 'sino', domanda: 'Vai al cinema, a teatro o nei musei tutti i mesi?', aiuto: 'Se ci vai solo ogni tanto, per ora non indicare nulla.' },
+    { id: 'uscite', tipo: 'importo', se: 'uscite-si', variabile: true, descrizione: 'Cinema, teatro, musei', domanda: 'Cerca di fare una media: quanto spendi ogni mese?' }
+  ] },
+  'altro': { voci: [
+    { id: 'mensili-si', tipo: 'sino', domanda: 'C\'è qualche spesa mensile che non abbiamo incluso? Per esempio le sigarette, se fumi.' },
+    { id: 'mensili', tipo: 'importo', se: 'mensili-si', variabile: true, descrizione: 'Altre spese mensili', domanda: 'Quanto spendi ogni mese?' }
+  ] }
+};
+
+// Domanda di Stana per le categorie create dalla persona
+window.MF_STANA_GENERICA = function (nomeCategoria) {
+  return { voci: [{ id: 'principale', tipo: 'importo', variabile: true, descrizione: nomeCategoria, domanda: 'Quanto spendi in media ogni mese per "' + nomeCategoria + '"?' }] };
+};
+
 // Domanda usata per le categorie create dalla persona
 window.MF_DOMANDA_GENERICA = function (nomeCategoria, tipo) {
   return [{
@@ -112,11 +238,13 @@ window.MF_DOMANDA_GENERICA = function (nomeCategoria, tipo) {
 window.MF_TESTI = {
   stanaIntro: [
     'Prima di fare il budget, scopriamo dove vanno davvero i tuoi soldi.',
-    'Apri l\'app della tua banca e guarda gli ultimi tre mesi. Per ogni categoria scrivi quanto hai speso in ogni mese.',
-    'Non serve la precisione al centesimo: anche una stima va benissimo. Quello che non ricordi, lascialo vuoto.',
+    'Categoria per categoria, ti chiediamo quanto spendi ogni mese. Cerchiamo solo le spese che fai <strong>tutti i mesi</strong>: quelle che arrivano ogni tanto le metteremo nel budget, mese per mese.',
+    'Non serve la precisione al centesimo: l\'importante è avere un\'idea.',
     '<strong>Nessun giudizio.</strong> Qui non si tratta di colpe, ma di consapevolezza.'
   ],
-  stanaFine: 'Ecco la fotografia delle tue spese. È il punto di partenza per costruire il tuo primo budget.',
+  stanaFine: 'Ecco la fotografia delle tue spese di ogni mese. È il punto di partenza per costruire il tuo primo budget.',
+  // Nel budget guidato, per le categorie in cui Stana ha dato una cifra
+  budgetDaStana: 'È corretta anche per questo mese, o per qualche motivo pagherai qualcosa in più o in meno? Correggi le cifre se serve.',
   budgetIntro: [
     'Ora costruiamo il tuo budget, una categoria alla volta.',
     'Partiamo dalle entrate, poi passiamo alle spese: prima quelle di sopravvivenza, poi quelle importanti, infine gli extra.',

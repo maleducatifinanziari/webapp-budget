@@ -365,3 +365,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .promemoria { border-top: 1px solid #e3edf5; padding-top: 12px; margin-top: 12px; }
 .promemoria p { margin: 2px 0 8px; }
 .promemoria .campo { margin-bottom: 10px; }
+
+/* Stana le tue spese: risposte Sì / No a pillola */
+.sino { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.sino label { cursor: pointer; position: relative; }
+.sino input { position: absolute; opacity: 0; pointer-events: none; }
+.sino span { display: inline-block; padding: 8px 18px; border-radius: 999px; border: 1.5px solid var(--mf-navy); color: var(--mf-navy); background: var(--mf-white); font-weight: 600; font-size: 15px; }
+.sino input:checked + span { background: var(--mf-navy); color: var(--mf-white); }
+.sino input:focus-visible + span { box-shadow: 0 0 0 3px rgba(84, 162, 210, .4); }
+.domanda[hidden] { display: none; }

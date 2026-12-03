@@ -168,6 +168,8 @@
     });
     d.categorie.forEach(c => { if (c.fissa) c.attiva = true; });
     d.stana = d.stana || null;      // risposte di "Stana le tue spese"
+    // La prima versione di Stana chiedeva gli ultimi tre mesi: quelle risposte non servono più
+    if (d.stana && !d.stana.risposte) d.stana = null;
     d.guidati = d.guidati || {};    // mesi costruiti con il budget guidato
     d.app = 'mf-budget';
     d.versione = 1;
