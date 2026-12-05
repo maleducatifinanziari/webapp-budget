@@ -281,8 +281,12 @@ window.MF_TESTI = {
   stanaEntrateIntro: 'Ora le entrate. Anche qui cerchiamo solo quelle che arrivano tutti i mesi.',
   stanaAltreEntrate: 'Hai altre entrate che arrivano ogni mese?',
   stanaAltreEntrateAiuto: 'Scrivi che entrata è e quanto ti arriva al mese: per ognuna creiamo una nuova categoria di entrata.',
-  stanaFine: 'Ecco la fotografia delle tue spese di ogni mese. È il punto di partenza per costruire il tuo primo budget.',
-  stanaFineEntrate: 'Ecco la fotografia delle tue spese e delle tue entrate di ogni mese. È il punto di partenza per costruire il tuo primo budget.',
+  stanaFine: 'Ecco cosa è emerso: le spese che hai tutti i mesi.',
+  stanaFineEntrate: 'Ecco cosa è emerso: le spese che hai tutti i mesi e le entrate che ti arrivano ogni mese.',
+  stanaEtichettaSpese: 'Le spese di tutti i mesi: circa',
+  stanaEtichettaEntrate: 'Ogni mese ti entrano circa',
+  // In fondo alla fotografia: le spese di Stana non sono tutte le spese
+  stanaMesePerMese: '<strong>Attenzione: le spese che vedi qui non sono tutte le tue spese.</strong> Ogni mese ha anche le sue spese particolari: un regalo, una visita medica, il bollo dell’auto, una vacanza. Per questo il budget va costruito <strong>mese per mese</strong>, tutti i mesi. Adesso partiamo dal primo.',
   // Nel budget guidato, nella schermata delle entrate, se Stana ha dato delle cifre
   budgetEntrateDaStana: 'In <em>Stana le tue spese</em> hai indicato le entrate che ti arrivano ogni mese: le trovi già scritte qui sotto. Sono corrette anche per questo mese, o arriverà qualcosa in più o in meno? Correggi le cifre se serve.',
   // Nel budget guidato, per le categorie in cui Stana ha dato una cifra

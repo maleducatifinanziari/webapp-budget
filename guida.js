@@ -325,15 +325,16 @@
         return `<tr><td><span class="nome-cat"><span>${esc(c.icona)}</span>${esc(c.nome)}</span></td><td>${t == null ? '<span class="tenue">–</span>' : euro(t)}</td></tr>`;
       }).join('');
       entrate = `
-        <div class="cifra evidenza" style="margin:18px 0 14px"><div class="etichetta">Ogni mese ti entrano circa</div><div class="valore">${euro(te)}</div></div>
+        <div class="cifra evidenza" style="margin:18px 0 14px"><div class="etichetta">${T.stanaEtichettaEntrate}</div><div class="valore">${euro(te)}</div></div>
         <section class="scheda"><table class="tabella"><thead><tr><th>Entrata</th><th>Al mese</th></tr></thead><tbody>${righeE}</tbody></table></section>`;
     }
     return cornice('Stana le tue spese', totale, totale, `
       <div class="guida-eroe"><span class="guida-ico">📸</span><h1>La tua fotografia</h1></div>
       <p>${conEntrateStana() ? T.stanaFineEntrate : T.stanaFine}</p>
-      <div class="cifra evidenza" style="margin-bottom:14px"><div class="etichetta">Ogni mese spendi circa</div><div class="valore">${euro(totaleMese)}</div></div>
+      <div class="cifra evidenza" style="margin-bottom:14px"><div class="etichetta">${T.stanaEtichettaSpese}</div><div class="valore">${euro(totaleMese)}</div></div>
       <section class="scheda"><table class="tabella"><thead><tr><th>Categoria</th><th>Al mese</th></tr></thead><tbody>${righe}</tbody></table></section>
-      ${entrate}`,
+      ${entrate}
+      <div class="spiegazione" style="margin-top:16px">${T.stanaMesePerMese}</div>`,
       `<button type="button" class="btn btn-tenue" data-g="indietro">Indietro</button>
        <button type="button" class="btn btn-primario" style="flex:1" data-g="vai-budget">Costruisci il tuo budget</button>`);
   }
