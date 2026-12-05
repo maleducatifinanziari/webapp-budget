@@ -17,6 +17,7 @@ window.MF_DOMANDE = {
   'buoni-pasto': [{ id: 'buoni', descrizione: 'Buoni pasto', domanda: 'Quanto riceverai di buoni pasto questo mese?' }],
   'regali-famiglia': [{ id: 'regali', descrizione: 'Regali dalla famiglia', domanda: 'Ti arriveranno soldi in regalo dalla famiglia?' }],
   'rimborsi': [{ id: 'rimborsi', descrizione: 'Rimborsi', domanda: 'Aspetti dei rimborsi? (730, assicurazioni, spese anticipate…)' }],
+  'affitti': [{ id: 'affitti', descrizione: 'Affitti', domanda: 'Quanto incasserai di affitti questo mese?' }],
   'fondo-accantonamenti': [{ id: 'fondo', descrizione: 'Dal fondo accantonamenti', domanda: 'Questo mese userai dei soldi messi da parte negli accantonamenti? (regali di Natale, tagliando dell\'auto…)', aiuto: 'Scrivi quanto prendi dal fondo. La spesa vera e propria la inserirai nella sua categoria (per esempio Regali o Trasporti).' }],
   'altre-entrate': [{ id: 'altre', descrizione: 'Altre entrate', domanda: 'Hai altre entrate in arrivo?' }],
 
@@ -221,6 +222,40 @@ window.MF_STANA = {
   ] }
 };
 
+// Entrate di ogni mese (solo per chi è dipendente: le partite IVA avranno un percorso a parte).
+// Gli "id" delle cifre sono gli stessi delle domande del budget: così il budget parte già compilato.
+window.MF_STANA_ENTRATE = {
+  'stipendio1': { voci: [
+    { id: 'stipendio', tipo: 'importo', descrizione: 'Stipendio', domanda: 'Quanto ti arriva di stipendio ogni mese?',
+      domandaMisto: 'Quanto arriva di stipendio ogni mese a chi di voi è dipendente?',
+      aiuto: 'Lo stipendio netto, quello che ti arriva sul conto.' }
+  ] },
+  'stipendio2': { voci: [
+    { id: 'stipendio', tipo: 'importo', descrizione: 'Stipendio del partner', domanda: 'E quanto arriva di stipendio al tuo partner ogni mese?' }
+  ] },
+  'buoni-pasto': { voci: [
+    { id: 'si', tipo: 'sino', domanda: 'Prendi dei buoni pasto ogni mese?' },
+    { id: 'buoni', tipo: 'importo', se: 'si', descrizione: 'Buoni pasto', domanda: 'A quanti soldi corrispondono, all’incirca?' }
+  ] },
+  'regali-famiglia': { voci: [
+    { id: 'si', tipo: 'sino', domanda: 'Ricevi regolarmente dei soldi in regalo dalla famiglia?', aiuto: 'Se li ricevi solo ogni tanto, o non li ricevi, rispondi No: qui non va inserito nulla.' },
+    { id: 'regali', tipo: 'importo', se: 'si', descrizione: 'Regali dalla famiglia', domanda: 'Quanto ricevi in media ogni mese?' }
+  ] },
+  'rimborsi': { voci: [
+    { id: 'si', tipo: 'sino', domanda: 'Ricevi dei rimborsi ogni mese?' },
+    { id: 'rimborsi', tipo: 'importo', se: 'si', descrizione: 'Rimborsi', domanda: 'Quanto ricevi in media ogni mese?' }
+  ] },
+  'affitti': { voci: [
+    { id: 'si', tipo: 'sino', domanda: 'Hai delle proprietà per cui ti vengono pagati degli affitti?' },
+    { id: 'affitti', tipo: 'importo', se: 'si', descrizione: 'Affitti', domanda: 'Quanto incassi di affitti ogni mese?' }
+  ] }
+};
+
+// Entrata creata dalla persona con "Hai altre entrate che arrivano ogni mese?"
+window.MF_STANA_ENTRATA_GENERICA = function (nomeCategoria) {
+  return { voci: [{ id: 'principale', tipo: 'importo', descrizione: nomeCategoria, domanda: 'Quanto ti arriva ogni mese da "' + nomeCategoria + '"?' }] };
+};
+
 // Domanda di Stana per le categorie create dalla persona
 window.MF_STANA_GENERICA = function (nomeCategoria) {
   return { voci: [{ id: 'principale', tipo: 'importo', variabile: true, descrizione: nomeCategoria, domanda: 'Quanto spendi in media ogni mese per "' + nomeCategoria + '"?' }] };
@@ -242,7 +277,14 @@ window.MF_TESTI = {
     'Non serve la precisione al centesimo: l\'importante è avere un\'idea.',
     '<strong>Nessun giudizio.</strong> Qui non si tratta di colpe, ma di consapevolezza.'
   ],
+  stanaIntroEntrate: 'Alla fine ti chiediamo anche le <strong>entrate</strong> che ti arrivano ogni mese.',
+  stanaEntrateIntro: 'Ora le entrate. Anche qui cerchiamo solo quelle che arrivano tutti i mesi.',
+  stanaAltreEntrate: 'Hai altre entrate che arrivano ogni mese?',
+  stanaAltreEntrateAiuto: 'Scrivi che entrata è e quanto ti arriva al mese: per ognuna creiamo una nuova categoria di entrata.',
   stanaFine: 'Ecco la fotografia delle tue spese di ogni mese. È il punto di partenza per costruire il tuo primo budget.',
+  stanaFineEntrate: 'Ecco la fotografia delle tue spese e delle tue entrate di ogni mese. È il punto di partenza per costruire il tuo primo budget.',
+  // Nel budget guidato, nella schermata delle entrate, se Stana ha dato delle cifre
+  budgetEntrateDaStana: 'In <em>Stana le tue spese</em> hai indicato le entrate che ti arrivano ogni mese: le trovi già scritte qui sotto. Sono corrette anche per questo mese, o arriverà qualcosa in più o in meno? Correggi le cifre se serve.',
   // Nel budget guidato, per le categorie in cui Stana ha dato una cifra
   budgetDaStana: 'È corretta anche per questo mese, o per qualche motivo pagherai qualcosa in più o in meno? Correggi le cifre se serve.',
   budgetIntro: [

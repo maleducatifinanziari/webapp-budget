@@ -40,11 +40,39 @@
     return categorieSpesa().filter(c => window.MF_STANA_ESCLUSE.indexOf(c.id) < 0);
   }
 
+  // Le entrate si stanano solo se c'è almeno un dipendente
+  // (chi ha la partita IVA calcolerà le sue entrate in un percorso a parte)
+  function conEntrateStana() {
+    const p = A().dati().profilo;
+    return !!(p && p.lavori && p.lavori.indexOf('dipendente') >= 0);
+  }
+
+  // Entrate di Stana: lo stipendio del partner solo se sono dipendenti tutti e due
+  function categorieStanaEntrate() {
+    const p = A().dati().profilo;
+    const dipendenti = p.lavori.filter(x => x === 'dipendente').length;
+    const ids = ['stipendio1'].concat(dipendenti >= 2 ? ['stipendio2'] : [], ['buoni-pasto', 'regali-famiglia', 'rimborsi', 'affitti']);
+    return ids.map(id => A().categoria(id)).filter(c => c && c.attiva);
+  }
+
+  // Altre entrate di ogni mese create in Stana: [{ cat, importo }]
+  function altreEntrateStana() {
+    const ris = risposteStana();
+    return A().dati().categorie
+      .filter(c => c.tipo === 'entrata' && c.personalizzata && c.attiva && ris[c.id + '.principale'] > 0)
+      .map(c => ({ cat: c, importo: ris[c.id + '.principale'] }));
+  }
+
   function risposteStana() { return (A().dati().stana || {}).risposte || {}; }
 
   // Domande di Stana di una categoria (senza quelle sulla carta, per chi non la usa)
   function domandeStana(cat) {
-    const def = window.MF_STANA[cat.id] || window.MF_STANA_GENERICA(cat.nome);
+    let def = cat.tipo === 'entrata'
+      ? (window.MF_STANA_ENTRATE[cat.id] || window.MF_STANA_ENTRATA_GENERICA(cat.nome))
+      : (window.MF_STANA[cat.id] || window.MF_STANA_GENERICA(cat.nome));
+    // Coppia con un dipendente e una partita IVA: lo stipendio è di chi è dipendente
+    const p = A().dati().profilo;
+    if (cat.id === 'stipendio1' && p && p.lavoro === 'misto') def = { voci: def.voci.map(v => v.domandaMisto ? Object.assign({}, v, { domanda: v.domandaMisto }) : v) };
     const usaCarta = A().dati().impostazioni.usaCarta;
     return { intro: def.intro, voci: def.voci.filter(v => !v.soloCarta || usaCarta) };
   }
@@ -124,6 +152,10 @@
     if (scorso) return { valore: scorso.importo, nota: 'come il mese scorso' };
     // Le bollette che arrivano ogni due mesi non si propongono: dipende se arriva questo mese
     if (voce.stana && voce.stana.ogni === 1) return { valore: voce.stana.importo, nota: 'da Stana le tue spese' };
+    if (cat.tipo === 'entrata') {
+      const v = vociStana(cat).find(x => x.id === voce.id);
+      if (v) return { valore: v.importo, nota: 'da Stana le tue spese' };
+    }
     return null;
   }
 
@@ -163,52 +195,114 @@
   // STANA LE TUE SPESE
   // =====================================================================
 
+  // Passi di Stana: una schermata per ogni categoria di spesa,
+  // poi (solo se c'è almeno un dipendente) una schermata con tutte le entrate
+  function passiStana() {
+    const passi = categorieStana().map(c => ({ tipo: 'spese', cats: [c] }));
+    if (conEntrateStana()) passi.push({ tipo: 'entrate', cats: categorieStanaEntrate() });
+    return passi;
+  }
+
+  function passoStanaCorrente() {
+    const passi = passiStana();
+    const p = g().passo;
+    return p >= 1 && p <= passi.length ? passi[p - 1] : null;
+  }
+
+  // Blocchi di domande di una categoria (le chiavi sono "categoria.voce")
+  function htmlBlocchiStana(c) {
+    const esc = A().esc;
+    const { voci } = domandeStana(c);
+    const ris = risposteStana();
+    const risposta = id => ris[c.id + '.' + id];
+    const pillole = (nome, opzioni, scelto) => `<div class="sino">${opzioni.map(o =>
+      `<label><input type="radio" name="${esc(nome)}" value="${esc(String(o.v))}" ${String(scelto) === String(o.v) ? 'checked' : ''}><span>${esc(o.t)}</span></label>`).join('')}</div>`;
+    return voci.map(v => {
+      const chiave = c.id + '.' + v.id;
+      const nascosta = !domandaVisibile(voci, v, risposta);
+      const apri = `<div class="domanda" data-stana-blocco="${esc(chiave)}" ${nascosta ? 'hidden' : ''}>`;
+      const aiuto = v.aiuto ? `<div class="aiuto">${esc(v.aiuto)}</div>` : '';
+      if (v.tipo === 'sino' || v.tipo === 'scelta') {
+        const opzioni = v.tipo === 'sino' ? [{ v: 'si', t: 'Sì' }, { v: 'no', t: 'No' }] : v.opzioni;
+        return `${apri}<div class="campo"><span>${esc(v.domanda)}</span>${pillole('sn-' + chiave, opzioni, risposta(v.id))}${aiuto}</div></div>`;
+      }
+      const frequenza = v.frequenza ? `<div class="campo"><span>${esc(v.frequenza)}</span>
+        ${pillole('ogni-' + chiave, [{ v: 1, t: 'Ogni mese' }, { v: 2, t: 'Ogni due mesi' }], ris[chiave + '.ogni'] || 1)}</div>` : '';
+      return `${apri}${frequenza}<label class="campo"><span>${esc(v.domanda)}</span>
+        <input inputmode="decimal" autocomplete="off" placeholder="€" data-stana-voce="${esc(chiave)}" value="${esc(numeroInput(risposta(v.id)))}">${aiuto}</label></div>`;
+    }).join('');
+  }
+
+  // Riga di un'altra entrata (nome + cifra): diventa una categoria di entrata nuova
+  function htmlRigaAltraEntrata(cat, importo) {
+    const esc = A().esc;
+    return `<div class="riga-extra" data-altra-entrata data-cat="${esc(cat ? cat.id : '')}">
+      <input class="descr" placeholder="Che entrata?" maxlength="40" value="${esc(cat ? cat.nome : '')}">
+      <input class="imp" inputmode="decimal" placeholder="€" value="${esc(numeroInput(importo))}">
+      <button type="button" class="btn-icona" data-g="togli-altra" aria-label="Togli">✕</button>
+    </div>`;
+  }
+
+  // Schermata delle entrate di ogni mese
+  function htmlEntrateStana(cats) {
+    const esc = A().esc;
+    const ris = risposteStana();
+    const altre = altreEntrateStana();
+    const si = ris['altre-entrate.si'] || (altre.length ? 'si' : undefined);
+    return `
+      <div class="guida-cat"><span class="ico-cat grande">💵</span>
+        <div><h2>Le tue entrate</h2><p class="tenue piccolo" style="margin:0">${T.stanaEntrateIntro}</p></div></div>
+      ${cats.map(c => `<section class="scheda">${htmlBlocchiStana(c)}</section>`).join('')}
+      <section class="scheda">
+        <div class="domanda"><div class="campo"><span>${esc(T.stanaAltreEntrate)}</span>
+          <div class="sino">${[{ v: 'si', t: 'Sì' }, { v: 'no', t: 'No' }].map(o =>
+            `<label><input type="radio" name="sn-altre-entrate.si" value="${o.v}" ${si === o.v ? 'checked' : ''}><span>${o.t}</span></label>`).join('')}</div></div></div>
+        <div class="domanda" data-stana-blocco="altre-entrate.righe" ${si === 'si' ? '' : 'hidden'}>
+          <div class="aiuto" style="margin-bottom:10px">${esc(T.stanaAltreEntrateAiuto)}</div>
+          <div id="righe-altre">${(altre.length ? altre : [null]).map(a => htmlRigaAltraEntrata(a && a.cat, a && a.importo)).join('')}</div>
+          <button type="button" class="btn btn-tenue btn-piccolo" data-g="aggiungi-altra">+ Aggiungi un'altra entrata</button>
+        </div>
+      </section>`;
+  }
+
   function renderStana() {
     const esc = A().esc, euro = A().euro;
-    const cats = categorieStana();
-    const totale = cats.length + 1;
+    const passi = passiStana();
+    const totale = passi.length + 1;
     const p = g().passo;
 
     if (p === 0) {
+      const intro = T.stanaIntro.concat(conEntrateStana() ? [T.stanaIntroEntrate] : []);
       return cornice('Stana le tue spese', 0, 0, `
         <div class="guida-eroe"><span class="guida-ico">🔎</span><h1>Stana le tue spese</h1></div>
-        ${T.stanaIntro.map(t => `<p>${t}</p>`).join('')}`,
+        ${intro.map(t => `<p>${t}</p>`).join('')}`,
         `<button type="button" class="btn btn-primario" style="flex:1" data-g="avanti">Iniziamo</button>`);
     }
 
-    if (p <= cats.length) {
-      const c = cats[p - 1];
-      const { intro, voci } = domandeStana(c);
-      const ris = risposteStana();
-      const risposta = id => ris[c.id + '.' + id];
-      const pillole = (nome, opzioni, scelto) => `<div class="sino">${opzioni.map(o =>
-        `<label><input type="radio" name="${esc(nome)}" value="${esc(String(o.v))}" ${String(scelto) === String(o.v) ? 'checked' : ''}><span>${esc(o.t)}</span></label>`).join('')}</div>`;
-      const blocchi = voci.map(v => {
-        const chiave = c.id + '.' + v.id;
-        const nascosta = !domandaVisibile(voci, v, risposta);
-        const apri = `<div class="domanda" data-stana-blocco="${esc(v.id)}" ${nascosta ? 'hidden' : ''}>`;
-        const aiuto = v.aiuto ? `<div class="aiuto">${esc(v.aiuto)}</div>` : '';
-        if (v.tipo === 'sino' || v.tipo === 'scelta') {
-          const opzioni = v.tipo === 'sino' ? [{ v: 'si', t: 'Sì' }, { v: 'no', t: 'No' }] : v.opzioni;
-          return `${apri}<div class="campo"><span>${esc(v.domanda)}</span>${pillole('sn-' + chiave, opzioni, risposta(v.id))}${aiuto}</div></div>`;
-        }
-        const frequenza = v.frequenza ? `<div class="campo"><span>${esc(v.frequenza)}</span>
-          ${pillole('ogni-' + chiave, [{ v: 1, t: 'Ogni mese' }, { v: 2, t: 'Ogni due mesi' }], ris[chiave + '.ogni'] || 1)}</div>` : '';
-        return `${apri}${frequenza}<label class="campo"><span>${esc(v.domanda)}</span>
-          <input inputmode="decimal" autocomplete="off" placeholder="€" data-stana-voce="${esc(v.id)}" value="${esc(numeroInput(risposta(v.id)))}">${aiuto}</label></div>`;
-      }).join('');
+    const piede = `<button type="button" class="btn btn-tenue" data-g="indietro">Indietro</button>
+       <button type="button" class="btn btn-primario" style="flex:1" data-g="avanti">Avanti</button>`;
+
+    if (p <= passi.length) {
+      const passo = passi[p - 1];
+      if (passo.tipo === 'entrate') {
+        return cornice('Stana le tue spese', p, totale, `
+          ${htmlEntrateStana(passo.cats)}
+          <div class="guida-totale">Entrate al mese: <strong id="totale-stana">–</strong></div>
+          <div class="errore" id="errore-guida"></div>`, piede);
+      }
+      const c = passo.cats[0];
+      const { intro } = domandeStana(c);
       return cornice('Stana le tue spese', p, totale, `
         <div class="guida-cat"><span class="ico-cat grande">${esc(c.icona)}</span>
           <div><h2>${esc(c.nome)}</h2>${c.descrizione ? `<p class="tenue piccolo" style="margin:0">${esc(c.descrizione)}</p>` : ''}</div></div>
         ${intro ? `<div class="spiegazione">${esc(intro)}</div>` : ''}
-        ${blocchi}
+        ${htmlBlocchiStana(c)}
         <div class="guida-totale">Totale al mese: <strong id="totale-stana">–</strong></div>
-        <div class="errore" id="errore-guida"></div>`,
-        `<button type="button" class="btn btn-tenue" data-g="indietro">Indietro</button>
-         <button type="button" class="btn btn-primario" style="flex:1" data-g="avanti">Avanti</button>`);
+        <div class="errore" id="errore-guida"></div>`, piede);
     }
 
-    // Riepilogo finale: la fotografia delle spese di ogni mese
+    // Riepilogo finale: la fotografia delle spese (e delle entrate) di ogni mese
+    const cats = categorieStana();
     let righe = '', totaleMese = 0;
     A().GRUPPI.forEach(gr => {
       if (gr.id === 'risparmio') return;
@@ -222,20 +316,26 @@
         righe += `<tr><td><span class="nome-cat"><span>${esc(c.icona)}</span>${esc(c.nome)}</span></td><td>${t == null ? '<span class="tenue">–</span>' : euro(t)}</td></tr>`;
       });
     });
+    let entrate = '';
+    if (conEntrateStana()) {
+      const ce = categorieStanaEntrate().concat(altreEntrateStana().map(a => a.cat));
+      const te = ce.reduce((t, c) => t + (totaleStana(c) || 0), 0);
+      const righeE = ce.map(c => {
+        const t = totaleStana(c);
+        return `<tr><td><span class="nome-cat"><span>${esc(c.icona)}</span>${esc(c.nome)}</span></td><td>${t == null ? '<span class="tenue">–</span>' : euro(t)}</td></tr>`;
+      }).join('');
+      entrate = `
+        <div class="cifra evidenza" style="margin:18px 0 14px"><div class="etichetta">Ogni mese ti entrano circa</div><div class="valore">${euro(te)}</div></div>
+        <section class="scheda"><table class="tabella"><thead><tr><th>Entrata</th><th>Al mese</th></tr></thead><tbody>${righeE}</tbody></table></section>`;
+    }
     return cornice('Stana le tue spese', totale, totale, `
       <div class="guida-eroe"><span class="guida-ico">📸</span><h1>La tua fotografia</h1></div>
-      <p>${T.stanaFine}</p>
+      <p>${conEntrateStana() ? T.stanaFineEntrate : T.stanaFine}</p>
       <div class="cifra evidenza" style="margin-bottom:14px"><div class="etichetta">Ogni mese spendi circa</div><div class="valore">${euro(totaleMese)}</div></div>
-      <section class="scheda"><table class="tabella"><thead><tr><th>Categoria</th><th>Al mese</th></tr></thead><tbody>${righe}</tbody></table></section>`,
+      <section class="scheda"><table class="tabella"><thead><tr><th>Categoria</th><th>Al mese</th></tr></thead><tbody>${righe}</tbody></table></section>
+      ${entrate}`,
       `<button type="button" class="btn btn-tenue" data-g="indietro">Indietro</button>
        <button type="button" class="btn btn-primario" style="flex:1" data-g="vai-budget">Costruisci il tuo budget</button>`);
-  }
-
-  // Categoria di Stana mostrata ora (null se si è nell'introduzione o nel riepilogo)
-  function categoriaStanaCorrente() {
-    const cats = categorieStana();
-    const p = g().passo;
-    return p >= 1 && p <= cats.length ? cats[p - 1] : null;
   }
 
   // Risposta Sì/No o scelta letta dalla schermata
@@ -244,44 +344,52 @@
     return el ? el.value : undefined;
   }
 
-  // Mostra o nasconde le domande in base alle risposte e aggiorna il totale del mese
-  function aggiornaStana() {
-    const c = categoriaStanaCorrente();
-    if (!c) return;
-    const { voci } = domandeStana(c);
-    const risposta = id => rispostaSchermo(c, id);
-    let totale = 0, qualcosa = false;
-    voci.forEach(v => {
-      const blocco = document.querySelector('[data-stana-blocco="' + CSS.escape(v.id) + '"]');
-      const visibile = domandaVisibile(voci, v, risposta);
-      if (blocco) blocco.hidden = !visibile;
-      if (!visibile || v.tipo !== 'importo') return;
-      const inp = document.querySelector('[data-stana-voce="' + CSS.escape(v.id) + '"]');
-      const n = inp && inp.value.trim() ? A().leggiImporto(inp.value) : NaN;
-      if (!isFinite(n) || n <= 0) return;
-      const ogni = v.frequenza && rispostaOgni(c, v.id) === 2 ? 2 : 1;
-      totale += n / ogni;
-      qualcosa = true;
-    });
-    const out = document.getElementById('totale-stana');
-    if (out) out.textContent = qualcosa ? A().euro(totale) : '–';
-  }
-
   function rispostaOgni(cat, id) {
     const el = document.querySelector('input[name="' + CSS.escape('ogni-' + cat.id + '.' + id) + '"]:checked');
     return el ? Number(el.value) : 1;
   }
 
-  function salvaStana() {
-    const c = categoriaStanaCorrente();
-    if (!c) return true;
+  // Mostra o nasconde le domande in base alle risposte e aggiorna il totale del mese
+  function aggiornaStana() {
+    const passo = passoStanaCorrente();
+    if (!passo) return;
+    let totale = 0, qualcosa = false;
+    const somma = n => { if (isFinite(n) && n > 0) { totale += n; qualcosa = true; } };
+    passo.cats.forEach(c => {
+      const { voci } = domandeStana(c);
+      const risposta = id => rispostaSchermo(c, id);
+      voci.forEach(v => {
+        const chiave = c.id + '.' + v.id;
+        const blocco = document.querySelector('[data-stana-blocco="' + CSS.escape(chiave) + '"]');
+        const visibile = domandaVisibile(voci, v, risposta);
+        if (blocco) blocco.hidden = !visibile;
+        if (!visibile || v.tipo !== 'importo') return;
+        const inp = document.querySelector('[data-stana-voce="' + CSS.escape(chiave) + '"]');
+        const n = inp && inp.value.trim() ? A().leggiImporto(inp.value) : NaN;
+        somma(n / (v.frequenza && rispostaOgni(c, v.id) === 2 ? 2 : 1));
+      });
+    });
+    if (passo.tipo === 'entrate') {
+      const si = document.querySelector('input[name="sn-altre-entrate.si"]:checked');
+      const aperte = !!(si && si.value === 'si');
+      const blocco = document.querySelector('[data-stana-blocco="altre-entrate.righe"]');
+      if (blocco) blocco.hidden = !aperte;
+      if (aperte) document.querySelectorAll('[data-altra-entrata] .imp').forEach(inp => {
+        if (inp.value.trim()) somma(A().leggiImporto(inp.value));
+      });
+    }
+    const out = document.getElementById('totale-stana');
+    if (out) out.textContent = qualcosa ? A().euro(totale) : '–';
+  }
+
+  // Legge le risposte di una categoria dalla schermata
+  function leggiRisposteCategoria(c, nuove) {
     const { voci } = domandeStana(c);
-    const nuove = {};
     let ok = true;
     voci.forEach(v => {
       const chiave = c.id + '.' + v.id;
       if (v.tipo === 'importo') {
-        const inp = document.querySelector('[data-stana-voce="' + CSS.escape(v.id) + '"]');
+        const inp = document.querySelector('[data-stana-voce="' + CSS.escape(chiave) + '"]');
         const t = inp ? inp.value.trim() : '';
         if (t) {
           const n = A().leggiImporto(t);
@@ -294,13 +402,63 @@
         if (r !== undefined) nuove[chiave] = r;
       }
     });
-    if (!ok) { errore('Controlla gli importi: scrivi solo numeri, per esempio 320 o 45,90'); return false; }
+    return ok;
+  }
+
+  function salvaStana() {
+    const passo = passoStanaCorrente();
+    if (!passo) return true;
     const d = A().dati();
+    const nuove = {};
+    let ok = true;
+    passo.cats.forEach(c => { if (!leggiRisposteCategoria(c, nuove)) ok = false; });
+    if (!ok) { errore('Controlla gli importi: scrivi solo numeri, per esempio 320 o 45,90'); return false; }
+
+    // Altre entrate: ogni riga con nome e cifra diventa (o aggiorna) una categoria di entrata
+    const ids = passo.cats.map(c => c.id);
+    let altre = null;
+    if (passo.tipo === 'entrate') {
+      const si = document.querySelector('input[name="sn-altre-entrate.si"]:checked');
+      if (si) nuove['altre-entrate.si'] = si.value;
+      altre = [];
+      if (si && si.value === 'si') {
+        let senzaNome = false;
+        document.querySelectorAll('[data-altra-entrata]').forEach(r => {
+          const nome = r.querySelector('.descr').value.trim();
+          const t = r.querySelector('.imp').value.trim();
+          if (!t) return;
+          const n = A().leggiImporto(t);
+          if (!isFinite(n) || n < 0) { ok = false; return; }
+          if (!nome) { senzaNome = true; return; }
+          altre.push({ nome, catId: r.dataset.cat, importo: Math.round(n * 100) / 100 });
+        });
+        if (!ok) { errore('Controlla gli importi: scrivi solo numeri, per esempio 320 o 45,90'); return false; }
+        if (senzaNome) { errore('Scrivi che entrata è, per ogni cifra che hai inserito.'); return false; }
+      }
+      ids.push('altre-entrate');
+    }
+
     d.stana = d.stana || { risposte: {} };
     d.stana.risposte = d.stana.risposte || {};
-    // Si riscrivono tutte le risposte di questa categoria
-    Object.keys(d.stana.risposte).forEach(k => { if (k.split('.')[0] === c.id) delete d.stana.risposte[k]; });
+    // Si riscrivono tutte le risposte delle categorie di questa schermata
+    Object.keys(d.stana.risposte).forEach(k => { if (ids.indexOf(k.split('.')[0]) >= 0) delete d.stana.risposte[k]; });
     Object.assign(d.stana.risposte, nuove);
+
+    if (altre) {
+      // Si tolgono le cifre delle altre entrate di prima, poi si scrivono quelle nuove
+      altreEntrateStana().forEach(a => { delete d.stana.risposte[a.cat.id + '.principale']; });
+      const norm = s => s.toLowerCase().replace(/\s+/g, ' ').trim();
+      altre.forEach(a => {
+        let cat = (a.catId && d.categorie.find(c => c.id === a.catId)) ||
+          d.categorie.find(c => c.tipo === 'entrata' && c.personalizzata && norm(c.nome) === norm(a.nome));
+        if (cat) { cat.nome = a.nome; cat.attiva = true; }
+        else {
+          cat = { id: 'mia-' + A().nuovoId(), tipo: 'entrata', nome: a.nome, icona: '💵', descrizione: '', attiva: true, personalizzata: true };
+          d.categorie.push(cat);
+        }
+        d.stana.risposte[cat.id + '.principale'] = a.importo;
+      });
+    }
     A().salva();
     return true;
   }
@@ -391,6 +549,7 @@
       return cornice(titolo, p, totale, `
         <div class="guida-cat"><span class="ico-cat grande">💵</span><div><h2>Le tue entrate</h2>
           <p class="tenue piccolo" style="margin:0">Scrivi i soldi che ti arriveranno questo mese. Se una voce non ti riguarda, lasciala vuota.</p></div></div>
+        ${cats.some(c => totaleStana(c) != null) ? `<div class="spiegazione">${T.budgetEntrateDaStana}</div>` : ''}
         ${cats.map(c => `<section class="scheda">${htmlAltrePreviste(c)}${htmlDomande(c)}</section>`).join('')}
         ${A().dati().impostazioni.usaCarta ? '<div class="spiegazione">💳 L\'entrata <strong>Carta Di Credito</strong> non va scritta: si calcolerà da sola dalle spese che pianificherai con la carta.</div>' : ''}
         <div class="errore" id="errore-guida"></div>`, piedeStd);
@@ -724,7 +883,7 @@
   // Aggiornamenti mentre si scrive (un solo ascoltatore per tutta la pagina)
   document.addEventListener('input', e => {
     if (!A() || !g()) return;
-    if (e.target.matches('[data-stana-voce]')) aggiornaStana();
+    if (e.target.matches('[data-stana-voce], [data-altra-entrata] .imp')) aggiornaStana();
     if (e.target.matches('[data-voce], [data-extra] .imp')) aggiornaTotaleCategoria();
     if (e.target.matches('[data-taglia], #obiettivo-capacita')) aggiornaCapacitaViva();
     if (e.target.matches('[data-quota]')) aggiornaRestano();
@@ -753,7 +912,7 @@
         if (!salvaPasso()) return;
         if (G.tipo === 'stana') {
           G.passo++;
-          if (G.passo === categorieStana().length + 1) {
+          if (G.passo === passiStana().length + 1) {
             const d = A().dati();
             d.stana = d.stana || { risposte: {} };
             d.stana.risposte = d.stana.risposte || {};
@@ -788,6 +947,16 @@
         if (ultima) ultima.focus();
         return;
       }
+      case 'aggiungi-altra': {
+        const box = document.getElementById('righe-altre');
+        box.insertAdjacentHTML('beforeend', htmlRigaAltraEntrata(null, null));
+        box.lastElementChild.querySelector('.descr').focus();
+        return;
+      }
+      case 'togli-altra':
+        el.closest('[data-altra-entrata]').remove();
+        aggiornaStana();
+        return;
       case 'togli-extra':
         el.closest('[data-extra]').remove();
         aggiornaTotaleCategoria();

@@ -85,6 +85,8 @@ window.MF_CATEGORIE_BASE = [
     descrizione: 'I soldi che regala la famiglia' },
   { id: 'rimborsi', tipo: 'entrata', icona: '💵', nome: 'Rimborsi',
     descrizione: 'I rimborsi, come il 730, quelli delle assicurazioni o qualsiasi altro tipo di rimborso' },
+  { id: 'affitti', tipo: 'entrata', icona: '💵', nome: 'Affitti',
+    descrizione: 'Gli affitti che ti pagano per le case o gli altri immobili di tua proprietà' },
   { id: 'fondo-accantonamenti', tipo: 'entrata', icona: '💵', nome: 'Fondo Accantonamenti',
     descrizione: 'I soldi che prendi da quelli messi da parte negli accantonamenti per pagare una spesa futura che è arrivata, come i regali di Natale o il tagliando dell\'auto' },
   { id: 'altre-entrate', tipo: 'entrata', icona: '💵', nome: 'Altre Entrate',
